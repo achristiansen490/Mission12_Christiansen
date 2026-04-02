@@ -1,9 +1,19 @@
-// Import the BookList component to display the book listing interface
-import BookList from './components/BookList'
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { CartProvider } from './context/CartContext';
+import BooksPage from './pages/BooksPage';
+import CartPage from './pages/CartPage';
 
-// Main App component that renders the entire application
 function App() {
-  return <BookList />
+  return (
+    <CartProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<BooksPage />} />
+          <Route path="/cart" element={<CartPage />} />
+        </Routes>
+      </BrowserRouter>
+    </CartProvider>
+  );
 }
 
-export default App
+export default App;
