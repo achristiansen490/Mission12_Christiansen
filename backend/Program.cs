@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using backend.Models;
+using System.IO;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,8 +17,10 @@ builder.Services.AddCors(options =>
     });
 });
 
+var databasePath = Path.Combine(builder.Environment.ContentRootPath, "Bookstore.sqlite");
+
 builder.Services.AddDbContext<BookstoreContext>(options =>
-    options.UseSqlite("Data Source=../Bookstore.sqlite"));
+    options.UseSqlite($"Data Source={databasePath}"));
 
 var app = builder.Build();
 
