@@ -53,14 +53,33 @@ This is a full-stack application with a React frontend and a .NET backend, displ
 
 ## Features
 
-- Display books in a table with pagination (5, 10, or 20 books per page)
+- Display books with pagination (5, 10, or 20 books per page)
 - Sort books by title
+- Filter books by category
+- Full CRUD for books (add, edit, delete)
+- Shopping cart with quantity summary and total
 - Styled with Bootstrap
-- API endpoints for fetching books with pagination and sorting
 
 ## API Endpoints
 
 - `GET /books?page=1&pageSize=5&sortBy=Title` - Fetch paginated and sorted books
+- `GET /books/categories` - Fetch distinct categories
+- `GET /books/{id}` - Fetch a single book by id
+- `POST /books` - Create a new book
+- `PUT /books/{id}` - Update an existing book
+- `DELETE /books/{id}` - Delete a book
+
+## Production Deployment (Azure)
+
+- Frontend (Azure Static Web Apps): `https://orange-wave-08a7e851e.7.azurestaticapps.net`
+- Backend (Azure App Service): `https://mission13-christiansen-bhaebjf3h9bubyfr.francecentral-01.azurewebsites.net`
+
+### Production Configuration Notes
+
+- Frontend uses `VITE_API_BASE_URL` to target the deployed backend.
+- Backend App Service CORS allows the frontend origin:
+  `https://orange-wave-08a7e851e.7.azurestaticapps.net`
+- SQLite database (`Bookstore.sqlite`) is included in backend publish output.
 
 ## Database
 
