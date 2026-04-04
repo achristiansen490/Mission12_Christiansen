@@ -18,6 +18,8 @@ interface BookPageState {
 
 interface RestoreLocationState {
   restore?: BookPageState;
+  refresh?: boolean;
+  toastMessage?: string;
 }
 
 const API_BASE = 'http://localhost:5122';
@@ -37,19 +39,39 @@ function BooksPage() {
   const [error, setError] = useState('');
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
+  const currentBookPageState = (): BookPageState => ({
+    page,
+    pageSize,
+    sortBy,
+    selectedCategories,
+  });
+
   useEffect(() => {
-    const restoreState = (location.state as RestoreLocationState | null)?.restore;
+    const restoreState = location.state as RestoreLocationState | null;
+
     if (!restoreState) {
       return;
     }
 
-    setPage(restoreState.page);
-    setPageSize(restoreState.pageSize);
-    setSortBy(restoreState.sortBy);
-    setSelectedCategories(restoreState.selectedCategories);
+    if (restoreState.restore) {
+      setPage(restoreState.restore.page);
+      setPageSize(restoreState.restore.pageSize);
+      setSortBy(restoreState.restore.sortBy);
+      setSelectedCategories(restoreState.restore.selectedCategories);
+    }
+
+    if (restoreState.refresh) {
+      setRefreshKey((current) => current + 1);
+    }
+
+    if (restoreState.toastMessage) {
+      setToastMessage(restoreState.toastMessage);
+      setShowToast(true);
+    }
 
     navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state, navigate]);
@@ -70,7 +92,7 @@ function BooksPage() {
     };
 
     fetchCategories();
-  }, []);
+  }, [refreshKey]);
 
   useEffect(() => {
     const fetchBooks = async () => {
@@ -93,6 +115,13 @@ function BooksPage() {
         }
 
         const data = (await response.json()) as BookApiResponse;
+        const recalculatedTotalPages = Math.max(1, Math.ceil(data.total / pageSize));
+
+        if (page > recalculatedTotalPages) {
+          setPage(recalculatedTotalPages);
+          return;
+        }
+
         setBooks(data.books);
         setTotal(data.total);
         setError('');
@@ -102,7 +131,7 @@ function BooksPage() {
     };
 
     fetchBooks();
-  }, [page, pageSize, selectedCategories, sortBy]);
+  }, [page, pageSize, selectedCategories, sortBy, refreshKey]);
 
   useEffect(() => {
     if (!showToast) {
@@ -134,6 +163,37 @@ function BooksPage() {
     setShowToast(true);
   };
 
+  const handleEditClick = (book: Book) => {
+    navigate(`/books/edit/${book.bookID}`, {
+      state: {
+        book,
+        returnTo: currentBookPageState(),
+      },
+    });
+  };
+
+  const handleDeleteClick = async (book: Book) => {
+    const shouldDelete = window.confirm(`Delete "${book.title}"? This cannot be undone.`);
+    if (!shouldDelete) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/books/${book.bookID}`, { method: 'DELETE' });
+
+      if (!response.ok) {
+        throw new Error('Delete failed');
+      }
+
+      setToastMessage(`Deleted "${book.title}".`);
+      setShowToast(true);
+      setRefreshKey((current) => current + 1);
+      setError('');
+    } catch {
+      setError('Unable to delete this book right now.');
+    }
+  };
+
   return (
     <div className="container py-4">
       <nav aria-label="breadcrumb" className="mb-3">
@@ -147,9 +207,16 @@ function BooksPage() {
       <div className="row mb-3 align-items-end g-3">
         <div className="col-12 col-md-6">
           <h1 className="mb-1">Discover Our Collection</h1>
-          <p className="text-secondary mb-0">
-            Browse, filter by category, and add books to your cart.
-          </p>
+          <p className="text-secondary mb-0">Browse, filter by category, and add books to your cart.</p>
+        </div>
+
+        <div className="col-12 col-md-6 d-flex justify-content-md-end">
+          <button
+            className="btn btn-success"
+            onClick={() => navigate('/books/new', { state: { returnTo: currentBookPageState() } })}
+          >
+            Add New Book
+          </button>
         </div>
 
         <div className="col-6 col-md-3">
@@ -236,9 +303,19 @@ function BooksPage() {
                       <strong>Pages:</strong> {book.pageCount}
                     </p>
                     <p className="mb-3 fw-semibold">Price: ${book.price.toFixed(2)}</p>
-                    <button className="btn btn-outline-primary mt-auto" onClick={() => handleAddToCart(book)}>
-                      Add to Cart
-                    </button>
+                    <div className="mt-auto d-grid gap-2">
+                      <button className="btn btn-outline-primary" onClick={() => handleAddToCart(book)}>
+                        Add to Cart
+                      </button>
+                      <div className="d-flex gap-2">
+                        <button className="btn btn-outline-secondary flex-fill" onClick={() => handleEditClick(book)}>
+                          Edit
+                        </button>
+                        <button className="btn btn-outline-danger flex-fill" onClick={() => handleDeleteClick(book)}>
+                          Delete
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -323,14 +400,7 @@ function BooksPage() {
             <button
               className="btn btn-primary"
               onClick={() => {
-                const returnTo: BookPageState = {
-                  page,
-                  pageSize,
-                  sortBy,
-                  selectedCategories,
-                };
-
-                navigate('/cart', { state: { returnTo } });
+                navigate('/cart', { state: { returnTo: currentBookPageState() } });
               }}
             >
               View Full Cart Page
